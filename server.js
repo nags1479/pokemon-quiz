@@ -30,8 +30,43 @@ io.on("connection", (socket) => {
 
 app.use(express.json({ limit: "100kb" }));
 
+const db = require("./server/database/db");
+
+class SQLiteSessionStore extends session.Store {
+    get(sid, cb) {
+        try {
+            const row = db.prepare("SELECT sess, expired FROM sessions WHERE sid = ?").get(sid);
+            if (!row) return cb(null, null);
+            if (row.expired < Date.now()) {
+                this.destroy(sid, () => cb(null, null));
+                return;
+            }
+            cb(null, JSON.parse(row.sess));
+        } catch (err) { cb(err); }
+    }
+    set(sid, sess, cb) {
+        try {
+            const maxAge = sess?.cookie?.maxAge || 7 * 24 * 60 * 60 * 1000;
+            const expired = Date.now() + maxAge;
+            db.prepare("INSERT OR REPLACE INTO sessions (sid, sess, expired) VALUES (?, ?, ?)")
+              .run(sid, JSON.stringify(sess), expired);
+            if (cb) cb(null);
+        } catch (err) { if (cb) cb(err); }
+    }
+    destroy(sid, cb) {
+        try {
+            db.prepare("DELETE FROM sessions WHERE sid = ?").run(sid);
+            if (cb) cb(null);
+        } catch (err) { if (cb) cb(err); }
+    }
+    touch(sid, sess, cb) {
+        this.set(sid, sess, cb);
+    }
+}
+
 app.use(session({
     name: "npq.sid",
+    store: new SQLiteSessionStore(),
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
