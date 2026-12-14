@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Naagendra's Pokémon Quiz</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://w3.org viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+<script async defer src="/js/altcha.min.js" type="module"></script>
+</head>
+
+<body class="v2Mode dark">
+
+<div id="v2IconRail" aria-label="Version 2 navigation">
+  <div class="v2Logo" title="Pokémon Quiz">⚡</div>
+  <div class="v2RailBtn active" data-v2="home" title="Home" onclick="v2Go('home')">🏠<span class="v2RailLabel">Home</span></div>
+  <div class="v2RailBtn" data-v2="quiz" title="Quiz" onclick="v2Go('quiz')">❓<span class="v2RailLabel">Quiz</span></div>
+  <div class="v2RailBtn" data-v2="chat" title="Chat" onclick="v2Go('chat')">💬<span class="v2RailLabel">Chat</span><span id="chatUnreadBadge2" class="badge" style="display:none">0</span></div>
+  <div class="v2RailBtn" data-v2="friends" title="Friends" onclick="v2Go('friends')">👥<span class="v2RailLabel">Friends</span></div>
+  <div class="v2RailBtn" data-v2="groups" title="Groups" onclick="v2Go('groups')">👨‍👩‍👧<span class="v2RailLabel">Groups</span></div>
+  <div class="v2RailBtn" data-v2="trading" title="Trading" onclick="v2Go('trading')">🔁<span class="v2RailLabel">Trade</span></div>
+  <div class="v2RailBtn" data-v2="shop" title="Shop" onclick="v2Go('shop')">🪙<span class="v2RailLabel">Shop</span></div>
+  <div class="v2RailBtn" data-v2="rewards" title="Rewards" onclick="v2Go('rewards')">🎁<span class="v2RailLabel">Rewards</span></div>
+  <div class="v2RailBtn" data-v2="notifications" title="Notifications" onclick="v2Go('notifications')">🔔<span class="v2RailLabel">Alerts</span><span id="notificationBadge2" class="badge" style="display:none">0</span></div>
+  <div class="v2RailBtn" data-v2="admin" title="Admin" onclick="v2Go('admin')">🛠<span class="v2RailLabel">Admin</span></div>
+  <div class="v2RailBtn" data-v2="settings" title="Settings" onclick="v2Go('settings')">⚙<span class="v2RailLabel">Settings</span></div>
+  <div class="v2RailBtn" data-v2="accounts" title="Accounts" onclick="v2Go('accounts')">👤<span class="v2RailLabel">Account</span></div>
+</div>
+<div id="v2NavPanel">
+  <h2 id="v2PanelTitle">Home</h2>
+  <p id="v2PanelSubtitle" class="v2Mini">Version 2.0 workspace</p>
+  <div class="v2OwnerCard">
+    Signed in 
+    <div class="v2OwnerName"><span id="v2CurrentUserText">Guest</span></div>
+
+  </div>
+  <div id="v2PanelButtons"></div>
+</div>
+
+<div id="topbar">
+<span>Naagendra's Pokémon Quiz</span>
+<button onclick="toggleTheme()">🌙</button>
+</div>
+
+<div id="container">
+<div id="sidebar">
+<h3>Account</h3>
+<p>Current: <b id="currentAccountText">Guest</b></p>
+<p>Age group: <b id="currentAgeText">Not set</b></p>
+<button onclick="showAccounts()">👤 Accounts</button>
+
+<h3>Menu</h3>
+<button onclick="showMenu()">🏠 Main Menu</button>
+<button onclick="showQuiz()">▶ Play Quiz</button>
+<button onclick="showSettings()">⚙ Settings</button>
+<button onclick="showAccounts()">👤 Accounts</button>
+<button onclick="showFriends()">👥 Friends</button>
+<button onclick="showGroups()">👥 Groups</button>
+<button onclick="showAchievements()">🏅 Achievements</button>
+<button onclick="showDailyRewards()">🎁 Daily Rewards</button>
+<button onclick="showShop()">🪙 Shop</button>
+<button onclick="showTrading()">🔁 Trading</button>
+<button onclick="showNotifications()">🔔 Notifications <span id="notificationBadge" class="badge" style="display:none">0</span></button>
+<button onclick="showChat()">💬 Chat <span id="chatUnreadBadge" class="badge" style="display:none">0</span></button>
+
+<h3>Leaderboard</h3>
+<div id="leaderboard"></div>
+
+<h3>XP Level</h3>
+<p>Level: <span id="level">1</span></p>
+<p>Coins: <span id="coinCount" class="coinText">0</span> 🪙</p>
+<p>Daily Streak: <span id="streakCount">0</span> 🔥</p>
+<div id="xpbar"><div id="xpfill"></div></div>
+
+<h3>Search Pokédex</h3>
+<input id="search" placeholder="Search collected Pokémon" oninput="searchDex()">
+
+<h3>Collection</h3>
+<div id="collection"></div>
+
+<div id="dexInfo">
+<h4 id="dexName">Select a Pokémon</h4>
+<img id="dexImage" alt="">
+<p id="dexType"></p>
+<p id="dexAbilities"></p>
+<p id="dexDescription"></p>
+</div>
+</div>
+
+<div id="main">
+
+<div id="menuScreen" class="page">
+<h1>Naagendra's Pokémon Quiz ⚡</h1>
+<p>Welcome Trainer! This is the upgraded Version 2.0 workspace.</p>
+<div class="v2WelcomeGrid">
+<div class="v2FeatureCard"><b>Play Quiz</b>Guess Pokémon, earn XP, collect Pokémon, and climb levels.</div>
+<div class="v2FeatureCard"><b>Social Hub</b>Friends, private chat, groups, notifications, and safe chat filters.</div>
+<div class="v2FeatureCard"><b>Trading</b>Trade Pokémon with friends from the trading hub.</div>
+<div class="v2FeatureCard"><b>Progress</b>Coins, daily rewards, streaks, achievements, titles, and leaderboard.</div>
+</div>
+<button onclick="showQuiz()">▶ Play Quiz</button>
+<button onclick="showSettings()">⚙ Settings</button>
+<button onclick="showAccounts()">👤 Accounts</button>
+<button onclick="showFriends()">👥 Friends</button>
+<button onclick="showGroups()">👥 Groups</button>
+<button onclick="showAchievements()">🏅 Achievements</button>
+<button onclick="showDailyRewards()">🎁 Daily Rewards</button>
+<button onclick="showShop()">🪙 Shop</button>
+<button onclick="showTrading()">🔁 Trading</button>
+<button onclick="showNotifications()">🔔 Notifications <span id="notificationBadge" class="badge" style="display:none">0</span></button>
+<button onclick="showChat()">💬 Chat <span id="chatUnreadBadge" class="badge" style="display:none">0</span></button>
+</div>
+
+<div id="screen" class="page">
+<h2>Who's That Pokémon?</h2>
+<div id="pokeball"></div>
+<div id="silhouette"></div>
+<img id="pokemonImage" alt="Revealed Pokémon">
+<div id="answers"></div>
+<p id="hint"></p>
+<div id="progress"><div id="bar"></div></div>
+<p>Score: <span id="score">0</span></p>
+<button id="nextBtn" onclick="nextPokemon()" disabled>Next Pokémon</button>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+<div id="settingsPage" class="page">
+<h2>Settings ⚙</h2>
+<div class="settingBox">
+<h3>Theme</h3>
+<button onclick="toggleTheme()">Toggle Dark Mode</button>
+</div>
+<div class="settingBox">
+<h3>Device Layout</h3>
+<select id="deviceSetting" title="Device layout" onchange="saveDeviceSetting()">
+<option value="auto">Auto</option>
+<option value="mobile">Mobile / Tablet</option>
+<option value="pc">PC / Laptop</option>
+</select>
+<p class="smallText"></p>
+</div>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+<div id="accountsPage" class="page">
+<h2>Accounts 👤</h2>
+<p>Logged in as: <b id="accountNameText">Guest</b></p>
+<p>Age group: <b id="accountAgeText">Not set</b></p>
+
+<div class="settingBox">
+<h3>Create Account / Alt Account</h3>
+<input id="newUsername" placeholder="Username">
+<input id="newAge" type="number" placeholder="Age">
+<input id="newPassword" type="password" placeholder="Password">
+<altcha-widget id="signupAltcha" challenge-url="/api/auth/altcha-challenge" challengeurl="/api/auth/altcha-challenge" hidelogo hidefooter style="margin: 10px 0; display: block; --altcha-color-base: #1b1433; --altcha-color-text: #ffffff; --altcha-color-border: #7b5cff;"></altcha-widget>
+<select id="newDevice" title="New account device">
+<option value="auto">Auto Device</option>
+<option value="mobile">Mobile / Tablet</option>
+<option value="pc">PC / Laptop</option>
+</select>
+<button class="goodBtn" onclick="createAccount()">Create Account</button>
+<p class="smallText">Under 18 = Child. 18 and above = Adult.</p>
+</div>
+
+<div class="settingBox">
+<h3>Login / Switch Account</h3>
+<input id="loginId" placeholder="Username">
+<input id="loginPassword" type="password" placeholder="Password">
+<button onclick="loginAccount()">Login</button>
+<button class="dangerBtn" onclick="logoutAccount()">Logout</button>
+<button id="deleteAccountBtn" class="dangerBtn" onclick="deleteCurrentAccount()">Delete This Account</button>
+<p id="ownerProtectNote" class="smallText" style="display:none;color:#ffcc00;font-weight:700">Owner account is protected and cannot be deleted.</p>
+</div>
+
+<p id="accountMsg" class="smallText"></p>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+<div id="friendsPage" class="page">
+<h2>Friends 👥</h2>
+<p>Logged in as: <b id="friendsAccountText">Guest</b></p>
+<p class="smallText">Guest cannot use friends. Child accounts can add child accounts only. Adult accounts can add adult accounts only.</p>
+<p class="smallText"></p>
+
+<div class="settingBox">
+<h3>Search Player</h3>
+<input id="friendSearchInput" placeholder="Enter username">
+<button onclick="sendFriendRequest()">Send Friend Request</button>
+<p id="friendMsg" class="smallText"></p>
+</div>
+
+<div class="listBox">
+<h3>Friend Requests</h3>
+<div id="friendRequestsList">Login first.</div>
+</div>
+
+<div class="listBox">
+<h3>Your Friends</h3>
+<div id="friendsList">Login first.</div>
+</div>
+
+<div class="listBox">
+<h3>Friend Collection Preview</h3>
+<div id="friendCollectionView">Login first.</div>
+</div>
+
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+
+<div id="groupsPage" class="page">
+<h2>Group Chats 👥</h2>
+<p>Logged in as: <b id="groupsAccountText">Guest</b></p>
+<p class="smallText">Only friends from your same age group can be added.</p>
+<p class="smallText">Group chats are stored online in Supabase.</p>
+
+<div class="settingBox">
+<h3>Create Group</h3>
+<input id="groupNameInput" placeholder="Group name">
+<button class="goodBtn" onclick="createGroupChat()">Create Group</button>
+<p id="groupMsg" class="smallText"></p>
+</div>
+
+<div class="listBox">
+<h3>Your Groups</h3>
+<div id="groupsList">Login first.</div>
+</div>
+
+<div class="listBox">
+<h3>Group Members</h3>
+<div id="groupMembersView">Open a group to see members.</div>
+</div>
+
+<div class="listBox">
+<h3>Add Friend to Open Group</h3>
+<select id="groupFriendSelect" title="Group friend select">
+<option value="">Open a group first</option>
+</select>
+<button onclick="addFriendToGroup()">Add Friend</button>
+<p class="smallText">Only the group admin can add members.</p>
+</div>
+
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+
+<div id="achievementsPage" class="page">
+<h2>Achievements 🏅</h2>
+<p>Logged in as: <b id="achievementsAccountText">Guest</b></p>
+
+<div class="settingBox">
+<h3>Your Title</h3>
+<p>Current title: <b id="currentTitleText">No Title</b></p>
+<select id="titleSelect" title="Trainer title"></select>
+<button onclick="setTrainerTitle()">Set Title</button>
+<p id="achievementMsg" class="smallText"></p>
+</div>
+
+<div class="listBox">
+<h3>Achievements</h3>
+<div id="achievementsList">Login first.</div>
+</div>
+
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+
+<div id="dailyRewardsPage" class="page">
+<h2>Daily Rewards 🎁</h2>
+<p>Logged in as: <b id="dailyAccountText">Guest</b></p>
+
+<div class="rewardBox">
+<h3>Daily Login Streak 🔥</h3>
+<p>Current streak: <b id="dailyStreakText">0</b> day(s)</p>
+<p>Coins: <b id="dailyCoinsText">0</b> 🪙</p>
+<p>Last claimed: <b id="lastClaimText">Never</b></p>
+<button class="goodBtn" onclick="claimDailyReward()">Claim Daily Reward</button>
+<p id="dailyMsg" class="smallText"></p>
+</div>
+
+<p class="smallText">Reward: +25 XP and coins based on your streak.</p>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+
+<div id="shopPage" class="page">
+<h2>Coin Shop 🪙</h2>
+<p>Coins: <b id="shopCoinsText">0</b> 🪙</p>
+
+<div class="shopItem">
+<h3>XP Snack</h3>
+<p>Cost: 30 coins</p>
+<p>Reward: +30 XP</p>
+<button onclick="buyShopItem('xp30')">Buy</button>
+</div>
+
+<div class="shopItem">
+<h3>Rare Candy</h3>
+<p>Cost: 80 coins</p>
+<p>Reward: +1 Level</p>
+<button onclick="buyShopItem('level1')">Buy</button>
+</div>
+
+<div class="shopItem">
+<h3>Big XP Pack</h3>
+<p>Cost: 120 coins</p>
+<p>Reward: +150 XP</p>
+<button onclick="buyShopItem('xp150')">Buy</button>
+</div>
+
+<p id="shopMsg" class="smallText"></p>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+<div id="tradingPage" class="page">
+<h2>Pokémon Trading 🔁</h2>
+<p>Logged in as: <b id="tradingAccountText">Guest</b></p>
+
+<div class="settingBox">
+<h3>Send Trade Offer</h3>
+<select id="tradeFriendSelect" title="Trade friend select" onchange="updateWantedPokemonSelect()">
+<option value="">Loading friends...</option>
+</select>
+<select id="tradeMyPokemonSelect" title="Your Pokémon to trade">
+<option value="">Choose your Pokémon</option>
+</select>
+<select id="tradeWantPokemonSelect" title="Wanted Pokémon from friend">
+<option value="">Choose friend's Pokémon you want</option>
+</select>
+<button class="goodBtn" onclick="sendTradeOffer()">Send Trade Offer</button>
+<p id="tradeMsg" class="smallText"></p>
+</div>
+
+<div class="listBox">
+<h3>Incoming Trade Offers</h3>
+<div id="incomingTradesList">Login first.</div>
+</div>
+
+<div class="listBox">
+<h3>Outgoing Trade Offers</h3>
+<div id="outgoingTradesList">Login first.</div>
+</div>
+
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+
+<div id="notificationsPage" class="page">
+<h2>Notifications 🔔</h2>
+<p>Logged in as: <b id="notificationsAccountText">Guest</b></p>
+
+<div class="listBox">
+<h3>Your Notifications</h3>
+<div id="notificationsList">Login first.</div>
+</div>
+
+<button onclick="markAllNotificationsRead()">Mark All Read</button>
+<button class="dangerBtn" onclick="clearNotifications()">Clear Notifications</button>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+<div id="chatPage" class="page">
+<div class="chatTopBar">
+<h2 id="chatTitle">Chat 💬</h2>
+<p>Chatting with: <b id="chatFriendName">No chat selected</b></p>
+</div>
+
+<div id="chatMessages">
+<div class="chatMsg">Open a private chat from Friends or a group chat from Groups.</div>
+</div>
+
+<input id="chatInput" placeholder="Type a message">
+<button onclick="sendChatMessage()">Send</button>
+<button onclick="goBackFromChat()">Back</button>
+<button onclick="showMenu()">Back to Menu</button>
+</div>
+
+</div>
+</div>
+
+
+
+
+
+
+
+
+
+
+
+<!-- v2.7 fix: admin blocked card must not follow other pages; clean current user display -->
+
+
+
+<!-- v2.8 final admin guard: permanent block, no old blocked card leaks -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/app.js"></script>
+<script src="js/guest-upgrade.js"></script>
+<script src="js/recovery.js"></script>
+</body>
+</html>
