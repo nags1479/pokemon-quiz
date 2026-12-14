@@ -32,7 +32,14 @@ app.use(express.json({ limit: "100kb" }));
 
 const db = require("./server/database/db");
 
+
+
 class SQLiteSessionStore extends session.Store {
+
+    constructor() {
+        super();
+        db.exec("CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired INTEGER NOT NULL);");
+    }
     get(sid, cb) {
         try {
             const row = db.prepare("SELECT sess, expired FROM sessions WHERE sid = ?").get(sid);
