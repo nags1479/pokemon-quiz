@@ -5694,3 +5694,24 @@ buyShopItem = window.buyShopItem;
     if (typeof v2LoadFriendsIntoPanel === "function") v2LoadFriendsIntoPanel("friends");
   }, 10000);
 })();
+
+
+// ===== Instant Socket.IO Presence Sync =====
+(function() {
+  function syncSocketUser() {
+    const me = localStorage.getItem("currentPokemonUser");
+    if (window.socket && me && me !== "Guest") {
+      window.socket.emit("register_user", me);
+    }
+  }
+  setInterval(syncSocketUser, 3000);
+  setTimeout(() => {
+    syncSocketUser();
+    if (window.socket) {
+      window.socket.on("presence_changed", () => {
+        if (typeof updateFriendsPage === "function") updateFriendsPage();
+        if (typeof v2LoadFriendsIntoPanel === "function") v2LoadFriendsIntoPanel("friends");
+      });
+    }
+  }, 1000);
+})();

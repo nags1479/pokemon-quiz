@@ -21,6 +21,23 @@ const io = new Server(server);
 
 // Check Socket.IO connections
 io.on("connection", (socket) => {
+
+    socket.on("register_user", (uname) => {
+        if (uname && uname !== "Guest") {
+            socket.data.username = String(uname).trim();
+        }
+    });
+    socket.on("disconnect", async () => {
+        if (socket.data && socket.data.username) {
+            try {
+                await supabaseSessions.from("profiles")
+                    .update({ status: "offline", last_active: "1970-01-01T00:00:00.000Z" })
+                    .eq("username", socket.data.username);
+                io.emit("presence_changed", { username: socket.data.username, online: false });
+            } catch (e) {}
+        }
+    });
+
     console.log("🔌 Socket connected:", socket.id);
 
     socket.on("disconnect", () => {
