@@ -48,9 +48,7 @@ router.post("/register", registerLimiter, async (req, res) => {
         const username = String(req.body.username || "").trim();
         if (rawIp && username.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
             const { data: ipRow } = await supabaseAdmin.from("registered_ips").select("username").eq("ip", rawIp).maybeSingle();
-            if (ipRow) {
-                return res.status(403).json({ success: false, message: "An account (" + ipRow.username + ") has already been created from this IP address." });
-            }
+            if (ipRow) return res.status(403).json({ success: false, message: "An account (" + ipRow.username + ") has already been created from this IP address." });
         }
         const password = String(req.body.password || "");
         const age = Number(req.body.age);
@@ -63,7 +61,7 @@ router.post("/register", registerLimiter, async (req, res) => {
         const verification = await verifySolution({ challenge: decodedAltcha.challenge, solution: decodedAltcha.solution, deriveKey, hmacSignatureSecret: ALTCHA_HMAC_KEY });
         if (!verification || !verification.verified) return res.status(400).json({ success: false, message: "Robot verification failed." });
 
-        if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return res.status(400).json({ success: false, message: "Username must be 3-20 characters (letters, numbers, underscores)." });
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) return res.status(400).json({ success: false, message: "Username must be 3-20 characters." });
         if (password.length < 8 || password.length > 128) return res.status(400).json({ success: false, message: "Password must be 8-128 characters." });
         if (!Number.isInteger(age) || age < 5 || age > 120) return res.status(400).json({ success: false, message: "Enter a valid age." });
         if (securityQuestion.length < 5 || securityQuestion.length > 120) return res.status(400).json({ success: false, message: "Enter a recovery question (5-120 chars)." });
@@ -86,9 +84,7 @@ router.post("/register", registerLimiter, async (req, res) => {
         });
 
         if (insertErr) return res.status(500).json({ success: false, message: insertErr.message });
-        if (rawIp && !isOwnerName) {
-            await supabaseAdmin.from("registered_ips").upsert({ ip: rawIp, username });
-        }
+        if (rawIp && !isOwnerName) await supabaseAdmin.from("registered_ips").upsert({ ip: rawIp, username });
         return res.json({ success: true, message: "Account created successfully." });
     } catch (err) {
         return res.status(500).json({ success: false, message: "Internal server error." });
@@ -162,113 +158,125 @@ router.post("/reset-password", async (req, res) => {
         const user = rows && rows[0];
         if (!user || !user.security_answer_hash) return res.status(400).json({ success: false, message: "Cannot reset automatically." });
 
-Use code with caution.
-const ok = await bcrypt.compare(answer, user.security_answer_hash);
-if (!ok) return res.status(401).json({ success: false, message: "Incorrect security answer." });
-const newHash = await bcrypt.hash(newPassword, 12);
-await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", user.username);
-return res.json({ success: true, message: "Password reset! You can now log in." });
-} catch (err) {
-return res.status(500).json({ success: false, message: "Server error." });
-}
+        const ok = await bcrypt.compare(answer, user.security_answer_hash);
+        if (!ok) return res.status(401).json({ success: false, message: "Incorrect security answer." });
+
+        const newHash = await bcrypt.hash(newPassword, 12);
+        await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", user.username);
+        return res.json({ success: true, message: "Password reset! You can now log in." });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: "Server error." });
+    }
 });
+
 router.post("/logout", (req, res) => {
-req.session.destroy((err) => {
-if (err) return res.status(500).json({ success: false, message: "Could not logout." });
-res.clearCookie("npq.sid");
-return res.json({ success: true, message: "Logged out." });
+    req.session.destroy((err) => {
+        if (err) return res.status(500).json({ success: false, message: "Could not logout." });
+        res.clearCookie("npq.sid");
+        return res.json({ success: true, message: "Logged out." });
+    });
 });
-});
+
 router.get("/leaderboard", async (req, res) => {
-const { data: rows, error } = await supabaseAdmin.from("profiles").select("username, score").or("is_banned.is.null,is_banned.eq.false").order("score", { ascending: false }).limit(20);
-if (error) return res.status(500).json({ success: false, message: error.message });
-return res.json({ success: true, leaderboard: rows || [] });
+    const { data: rows, error } = await supabaseAdmin.from("profiles").select("username, score").or("is_banned.is.null,is_banned.eq.false").order("score", { ascending: false }).limit(20);
+    if (error) return res.status(500).json({ success: false, message: error.message });
+    return res.json({ success: true, leaderboard: rows || [] });
 });
+
 router.post("/save-progress", async (req, res) => {
-if (!req.session || !req.session.user) return res.status(401).json({ success: false, message: "Not logged in." });
-await supabaseAdmin.from("profiles").update({
-score: Math.max(0, Math.floor(Number(req.body.score) || 0)),
-xp: Math.max(0, Math.floor(Number(req.body.xp) || 0)),
-level: Math.max(1, Math.floor(Number(req.body.level) || 1)),
-coins: Math.max(0, Math.floor(Number(req.body.coins) || 0)),
-daily_streak: Math.max(0, Math.floor(Number(req.body.daily_streak) || 0)),
-collection: Array.isArray(req.body.collection) ? req.body.collection : []
-}).eq("username", req.session.user.username);
-return res.json({ success: true, message: "Progress saved." });
+    if (!req.session || !req.session.user) return res.status(401).json({ success: false, message: "Not logged in." });
+    await supabaseAdmin.from("profiles").update({
+        score: Math.max(0, Math.floor(Number(req.body.score) || 0)),
+        xp: Math.max(0, Math.floor(Number(req.body.xp) || 0)),
+        level: Math.max(1, Math.floor(Number(req.body.level) || 1)),
+        coins: Math.max(0, Math.floor(Number(req.body.coins) || 0)),
+        daily_streak: Math.max(0, Math.floor(Number(req.body.daily_streak) || 0)),
+        collection: Array.isArray(req.body.collection) ? req.body.collection : []
+    }).eq("username", req.session.user.username);
+    return res.json({ success: true, message: "Progress saved." });
 });
+
 router.get("/me", async (req, res) => {
-if (!req.session || !req.session.user) return res.json({ success: true, loggedIn: false });
-const { data: rows } = await supabaseAdmin.from("profiles").select("*").eq("username", req.session.user.username).limit(1);
-const user = rows && rows[0];
-if (!user || user.is_banned) { req.session.destroy(() => {}); return res.json({ success: true, loggedIn: false }); }
-const finalRole = user.username.toLowerCase() === OWNER_USERNAME.toLowerCase() ? "Owner" : (user.role || "Player");
-return res.json({
-success: true, loggedIn: true,
-user: {
-id: user.username, username: user.username, role: finalRole,
-age: user.age || 18, age_group: user.age_group || "Adult", status: user.status || "Online",
-score: user.score || 0, xp: user.xp || 0, level: user.level || 1, coins: user.coins || 0,
-collection: Array.isArray(user.collection) ? user.collection : [],
-achievements: Array.isArray(user.achievements) ? user.achievements : [],
-settings: {}, daily_streak: user.daily_streak || 0
-}
+    if (!req.session || !req.session.user) return res.json({ success: true, loggedIn: false });
+    const { data: rows } = await supabaseAdmin.from("profiles").select("*").eq("username", req.session.user.username).limit(1);
+    const user = rows && rows[0];
+    if (!user || user.is_banned) { req.session.destroy(() => {}); return res.json({ success: true, loggedIn: false }); }
+    const finalRole = user.username.toLowerCase() === OWNER_USERNAME.toLowerCase() ? "Owner" : (user.role || "Player");
+    return res.json({
+        success: true, loggedIn: true,
+        user: {
+            id: user.username, username: user.username, role: finalRole,
+            age: user.age || 18, age_group: user.age_group || "Adult", status: user.status || "Online",
+            score: user.score || 0, xp: user.xp || 0, level: user.level || 1, coins: user.coins || 0,
+            collection: Array.isArray(user.collection) ? user.collection : [],
+            achievements: Array.isArray(user.achievements) ? user.achievements : [],
+            settings: {}, daily_streak: user.daily_streak || 0
+        }
+    });
 });
-});
+
 router.delete("/account", requireAuth, async (req, res) => {
-const username = req.session.user.username;
-if (username.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner account cannot be deleted." });
-await supabaseAdmin.from("friendships").delete().or("user_a.eq." + username + ",user_b.eq." + username);
-await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + username + ",to_username.eq." + username);
-await supabaseAdmin.from("registered_ips").delete().eq("username", username);
-await supabaseAdmin.from("profiles").delete().eq("username", username);
-req.session.destroy(() => { res.clearCookie("npq.sid"); return res.json({ success: true, message: "Account deleted." }); });
+    const username = req.session.user.username;
+    if (username.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner account cannot be deleted." });
+    await supabaseAdmin.from("friendships").delete().or("user_a.eq." + username + ",user_b.eq." + username);
+    await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + username + ",to_username.eq." + username);
+    await supabaseAdmin.from("registered_ips").delete().eq("username", username);
+    await supabaseAdmin.from("profiles").delete().eq("username", username);
+    req.session.destroy(() => { res.clearCookie("npq.sid"); return res.json({ success: true, message: "Account deleted." }); });
 });
+
 router.get("/admin/users", requireAdmin, async (req, res) => {
-const { data: rows, error } = await supabaseAdmin.from("profiles").select("username, age, age_group, role, status, score, level, coins, is_protected, created_at").order("created_at", { ascending: false });
-if (error) return res.status(500).json({ success: false, message: error.message });
-const rank = { Owner: 1, Admin: 2, Player: 3 };
-const users = (rows || []).map(u => ({
-...u, id: u.username,
-role: u.username.toLowerCase() === OWNER_USERNAME.toLowerCase() ? "Owner" : (u.role || "Player")
-})).sort((a, b) => (rank[a.role] || 3) - (rank[b.role] || 3));
-return res.json({ success: true, users });
+    const { data: rows, error } = await supabaseAdmin.from("profiles").select("username, age, age_group, role, status, score, level, coins, is_protected, created_at").order("created_at", { ascending: false });
+    if (error) return res.status(500).json({ success: false, message: error.message });
+    const rank = { Owner: 1, Admin: 2, Player: 3 };
+    const users = (rows || []).map(u => ({
+        ...u, id: u.username,
+        role: u.username.toLowerCase() === OWNER_USERNAME.toLowerCase() ? "Owner" : (u.role || "Player")
+    })).sort((a, b) => (rank[a.role] || 3) - (rank[b.role] || 3));
+    return res.json({ success: true, users });
 });
+
 router.post("/admin/role", requireOwner, async (req, res) => {
-const targetUsername = String(req.body.username || "").trim();
-const newRole = String(req.body.role || "").trim();
-if (!["Player", "Admin"].includes(newRole)) return res.status(400).json({ success: false, message: "Role must be Player or Admin." });
-if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Cannot change Owner role." });
-await supabaseAdmin.from("profiles").update({ role: newRole }).eq("username", targetUsername);
-return res.json({ success: true, message: targetUsername + " is now " + newRole + "." });
+    const targetUsername = String(req.body.username || "").trim();
+    const newRole = String(req.body.role || "").trim();
+    if (!["Player", "Admin"].includes(newRole)) return res.status(400).json({ success: false, message: "Role must be Player or Admin." });
+    if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Cannot change Owner role." });
+    await supabaseAdmin.from("profiles").update({ role: newRole }).eq("username", targetUsername);
+    return res.json({ success: true, message: targetUsername + " is now " + newRole + "." });
 });
+
 router.post("/admin/protect", requireOwner, async (req, res) => {
-const targetUsername = String(req.body.username || "").trim();
-const protect = Boolean(req.body.is_protected);
-if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner is always protected." });
-const { error } = await supabaseAdmin.from("profiles").update({ is_protected: protect }).eq("username", targetUsername);
-if (error) return res.status(500).json({ success: false, message: error.message });
-return res.json({ success: true, message: protect ? targetUsername + " now has Owner Protection." : "Owner Protection removed from " + targetUsername + "." });
+    const targetUsername = String(req.body.username || "").trim();
+    const protect = Boolean(req.body.is_protected);
+    if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner is always protected." });
+    const { error } = await supabaseAdmin.from("profiles").update({ is_protected: protect }).eq("username", targetUsername);
+    if (error) return res.status(500).json({ success: false, message: error.message });
+    return res.json({ success: true, message: protect ? targetUsername + " now has Owner Protection." : "Owner Protection removed from " + targetUsername + "." });
 });
+
 router.delete("/admin/users/:username", requireAdmin, async (req, res) => {
-const targetUsername = String(req.params.username || "").trim();
-const actorRole = req.session.user.role;
-if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner account cannot be deleted." });
-const { data: rows } = await supabaseAdmin.from("profiles").select("username, role, is_protected").eq("username", targetUsername).limit(1);
-const target = rows && rows[0];
-if (!target) return res.status(404).json({ success: false, message: "User not found." });
-if (target.role === "Admin" && actorRole !== "Owner") return res.status(403).json({ success: false, message: "Only Owner can remove an Admin." });
-if (target.is_protected && actorRole !== "Owner") return res.status(403).json({ success: false, message: "Protected user cannot be removed by Admin." });
-await supabaseAdmin.from("friendships").delete().or("user_a.eq." + target.username + ",user_b.eq." + target.username);
-await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + target.username + ",to_username.eq." + target.username);
-await supabaseAdmin.from("registered_ips").delete().eq("username", target.username);
-await supabaseAdmin.from("profiles").delete().eq("username", target.username);
-return res.json({ success: true, message: "User " + target.username + " removed." });
+    const targetUsername = String(req.params.username || "").trim();
+    const actorRole = req.session.user.role;
+    if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner account cannot be deleted." });
+    const { data: rows } = await supabaseAdmin.from("profiles").select("username, role, is_protected").eq("username", targetUsername).limit(1);
+    const target = rows && rows[0];
+    if (!target) return res.status(404).json({ success: false, message: "User not found." });
+    if (target.role === "Admin" && actorRole !== "Owner") return res.status(403).json({ success: false, message: "Only Owner can remove an Admin." });
+    if (target.is_protected && actorRole !== "Owner") return res.status(403).json({ success: false, message: "Protected user cannot be removed by Admin." });
+
+    await supabaseAdmin.from("friendships").delete().or("user_a.eq." + target.username + ",user_b.eq." + target.username);
+    await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + target.username + ",to_username.eq." + target.username);
+    await supabaseAdmin.from("registered_ips").delete().eq("username", target.username);
+    await supabaseAdmin.from("profiles").delete().eq("username", target.username);
+    return res.json({ success: true, message: "User " + target.username + " removed." });
 });
+
 router.post("/admin/reset-password", requireOwner, async (req, res) => {
-const targetUsername = String(req.body.username || "").trim();
-const newPassword = String(req.body.newPassword || "");
-if (newPassword.length < 8 || newPassword.length > 128) return res.status(400).json({ success: false, message: "Password must be 8-128 chars." });
-if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Cannot reset Owner password." });
+    const targetUsername = String(req.body.username || "").trim();
+    const newPassword = String(req.body.newPassword || "");
+    if (newPassword.length < 8 || newPassword.length > 128) return res.status(400).json({ success: false, message: "Password must be 8-128 chars." });
+    if (targetUsername.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Cannot reset Owner password." });
+Use code with caution.
 const newHash = await bcrypt.hash(newPassword, 12);
 await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", targetUsername);
 return res.json({ success: true, message: "Password updated for " + targetUsername + "." });
