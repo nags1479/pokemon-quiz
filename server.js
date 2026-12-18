@@ -63,12 +63,12 @@ app.use(session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    cookie: {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: "auto",
-        maxAge: 1000 * 60 * 60 * 24 * 7 // 7 days
-    }
+   cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: "auto",
+    maxAge: 7 * 24 * 60 * 60 * 1000
+}
 }));
 
 app.use("/api/auth", authRoutes);
