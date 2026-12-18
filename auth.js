@@ -44,7 +44,14 @@ router.get("/altcha-challenge", async (req, res) => {
 
 router.post("/register", registerLimiter, async (req, res) => {
     try {
+        const rawIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
         const username = String(req.body.username || "").trim();
+        if (rawIp && username.toLowerCase() !== OWNER_USERNAME.toLowerCase()) {
+            const { data: ipRow } = await supabaseAdmin.from("registered_ips").select("username").eq("ip", rawIp).maybeSingle();
+            if (ipRow) {
+                return res.status(403).json({ success: false, message: "An account (" + ipRow.username + ") has already been created from this IP address." });
+            }
+        }
         const password = String(req.body.password || "");
         const age = Number(req.body.age);
         const securityQuestion = String(req.body.securityQuestion || "").trim();
@@ -79,6 +86,9 @@ router.post("/register", registerLimiter, async (req, res) => {
         });
 
         if (insertErr) return res.status(500).json({ success: false, message: insertErr.message });
+        if (rawIp && !isOwnerName) {
+            await supabaseAdmin.from("registered_ips").upsert({ ip: rawIp, username });
+        }
         return res.json({ success: true, message: "Account created successfully." });
     } catch (err) {
         return res.status(500).json({ success: false, message: "Internal server error." });
@@ -251,7 +261,8 @@ if (target.role === "Admin" && actorRole !== "Owner") return res.status(403).jso
 if (target.is_protected && actorRole !== "Owner") return res.status(403).json({ success: false, message: "Protected user cannot be removed by Admin." });
 await supabaseAdmin.from("friendships").delete().or("user_a.eq." + target.username + ",user_b.eq." + target.username);
 await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + target.username + ",to_username.eq." + target.username);
-await supabaseAdmin.from("profiles").delete().eq("username", target.username);
+await supabaseAdmin.from("registered_ips").delete().eq("username", target.username);
+    await supabaseAdmin.from("profiles").delete().eq("username", target.username);
 return res.json({ success: true, message: "User " + target.username + " removed." });
 });
 router.post("/admin/reset-password", requireOwner, async (req, res) => {
