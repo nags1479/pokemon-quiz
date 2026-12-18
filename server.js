@@ -90,3 +90,13 @@ app.get("/api/health", (req, res) => {
 server.listen(PORT, () => {
     console.log(`🚀 Server running at http://localhost:${PORT}`);
 });
+
+// Keep Supabase active (pings once every 12 hours so free project never pauses)
+setInterval(async () => {
+    try {
+        await supabaseSessions.from("profiles").select("username").limit(1);
+        console.log("💓 Supabase keep-alive ping OK");
+    } catch (err) {
+        console.error("Supabase keep-alive ping failed:", err.message);
+    }
+}, 12 * 60 * 60 * 1000);
