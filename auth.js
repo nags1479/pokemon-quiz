@@ -162,20 +162,18 @@ router.post("/reset-password", async (req, res) => {
         const user = rows && rows[0];
         if (!user || !user.security_answer_hash) return res.status(400).json({ success: false, message: "Cannot reset automatically." });
 
-        const ok = await bcrypt.compare(answer, user.security_answer_hash);
-        if (!ok) return res.status(401).json({ success: false, message: "Incorrect security answer." });
-
-        const newHash = await bcrypt.hash(newPassword, 12);
-        await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", user.username);
-        return res.json({ success: true, message: "Password reset! You can now log in." });
-    } catch (err) {
-        return res.status(500).json({ success: false, message: "Server error." });
-    }
-});
-
-router.post("/logout", (req, res) => {
-    req.session.destroy((err) => {
 Use code with caution.
+const ok = await bcrypt.compare(answer, user.security_answer_hash);
+if (!ok) return res.status(401).json({ success: false, message: "Incorrect security answer." });
+const newHash = await bcrypt.hash(newPassword, 12);
+await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", user.username);
+return res.json({ success: true, message: "Password reset! You can now log in." });
+} catch (err) {
+return res.status(500).json({ success: false, message: "Server error." });
+}
+});
+router.post("/logout", (req, res) => {
+req.session.destroy((err) => {
 if (err) return res.status(500).json({ success: false, message: "Could not logout." });
 res.clearCookie("npq.sid");
 return res.json({ success: true, message: "Logged out." });
@@ -221,6 +219,7 @@ const username = req.session.user.username;
 if (username.toLowerCase() === OWNER_USERNAME.toLowerCase()) return res.status(403).json({ success: false, message: "Owner account cannot be deleted." });
 await supabaseAdmin.from("friendships").delete().or("user_a.eq." + username + ",user_b.eq." + username);
 await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + username + ",to_username.eq." + username);
+await supabaseAdmin.from("registered_ips").delete().eq("username", username);
 await supabaseAdmin.from("profiles").delete().eq("username", username);
 req.session.destroy(() => { res.clearCookie("npq.sid"); return res.json({ success: true, message: "Account deleted." }); });
 });
@@ -262,7 +261,7 @@ if (target.is_protected && actorRole !== "Owner") return res.status(403).json({ 
 await supabaseAdmin.from("friendships").delete().or("user_a.eq." + target.username + ",user_b.eq." + target.username);
 await supabaseAdmin.from("friend_requests").delete().or("from_username.eq." + target.username + ",to_username.eq." + target.username);
 await supabaseAdmin.from("registered_ips").delete().eq("username", target.username);
-    await supabaseAdmin.from("profiles").delete().eq("username", target.username);
+await supabaseAdmin.from("profiles").delete().eq("username", target.username);
 return res.json({ success: true, message: "User " + target.username + " removed." });
 });
 router.post("/admin/reset-password", requireOwner, async (req, res) => {
