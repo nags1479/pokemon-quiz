@@ -5656,3 +5656,41 @@ window.buyShopItem = async function(item) {
 };
 buyShopItem = window.buyShopItem;
 
+
+
+// ===== Instant Offline on Close/Logout + 10s Live Status Refresh =====
+(function() {
+  function markOfflineNow() {
+    const me = localStorage.getItem("currentPokemonUser");
+    if (!me || me === "Guest") return;
+    const payload = JSON.stringify({
+      table: "profiles",
+      action: "update",
+      payload: { status: "offline", last_active: "1970-01-01T00:00:00.000Z" },
+      filters: [{ op: "eq", col: "username", val: me }]
+    });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/db/query", new Blob([payload], { type: "application/json" }));
+    } else {
+      fetch("/api/db/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+    }
+  }
+
+  window.addEventListener("beforeunload", markOfflineNow);
+
+  const origLogout = window.logoutAccount;
+  if (typeof origLogout === "function") {
+    window.logoutAccount = async function() {
+      markOfflineNow();
+      return origLogout.apply(this, arguments);
+    };
+    try { logoutAccount = window.logoutAccount; } catch (e) {}
+  }
+
+  setInterval(() => {
+    const me = localStorage.getItem("currentPokemonUser");
+    if (!me || me === "Guest") return;
+    if (typeof updateFriendsPage === "function") updateFriendsPage();
+    if (typeof v2LoadFriendsIntoPanel === "function") v2LoadFriendsIntoPanel("friends");
+  }, 10000);
+})();
