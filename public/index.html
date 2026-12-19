@@ -10,12 +10,15 @@
   <link rel="stylesheet" href="css/styles.css">
 <script async defer src="/js/altcha.min.js" type="module"></script>
 <style>
-#adminUsersList .friendRow {
+.friendRow:has(button) {
   flex-direction: column !important;
   align-items: flex-start !important;
   gap: 10px !important;
 }
-#adminUsersList .friendRow > div:last-child {
+.friendRow:has(button) > div:first-child {
+  width: 100% !important;
+}
+.friendRow:has(button) > div:last-child {
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
