@@ -280,4 +280,25 @@ const newHash = await bcrypt.hash(newPassword, 12);
 await supabaseAdmin.from("profiles").update({ password_hash: newHash }).eq("username", targetUsername);
 return res.json({ success: true, message: "Password updated for " + targetUsername + "." });
 });
+
+router.post("/visit", async (req, res) => {
+    try {
+        const { data: row } = await supabaseAdmin.from("site_stats").select("total_visits").eq("id", "main").maybeSingle();
+        const nextCount = (Number(row?.total_visits) || 0) + 1;
+        await supabaseAdmin.from("site_stats").upsert({ id: "main", total_visits: nextCount, updated_at: new Date().toISOString() });
+        return res.json({ success: true, total_visits: nextCount });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: "Could not record visit." });
+    }
+});
+
+router.get("/visits", async (req, res) => {
+    try {
+        const { data: row } = await supabaseAdmin.from("site_stats").select("total_visits").eq("id", "main").maybeSingle();
+        return res.json({ success: true, total_visits: Number(row?.total_visits) || 0 });
+    } catch (err) {
+        return res.json({ success: true, total_visits: 0 });
+    }
+});
+
 module.exports = router;
