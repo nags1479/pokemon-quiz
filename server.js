@@ -104,6 +104,10 @@ app.get("/api/health", (req, res) => {
 });
 
 // Start the HTTP server
+app.use((req, res, next) => {
+    if (req.path.startsWith("/api/") || req.path.startsWith("/socket.io")) return next();
+    res.sendFile(require("path").join(__dirname, "public", "index.html"));
+});
 server.listen(PORT, () => {
     console.log(`🚀 Server running at http://localhost:${PORT}`);
 });
