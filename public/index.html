@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+window.addEventListener("error", function(e) {
+  if (!document.body || !document.body.innerText.trim()) {
+    document.documentElement.style.background = "#0d0b1a";
+    document.body.style.cssText = "background:#0d0b1a;color:#e9d5ff;font-family:sans-serif;padding:32px;text-align:center;";
+    document.body.innerHTML = "<h2>⚡ Naagendra's Pokémon Quiz</h2><p>Please open this link directly in <b>Chrome</b> or <b>Safari</b> (not inside WhatsApp/Instagram).</p><p style='font-size:12px;opacity:0.75'>" + (e.message || "") + "</p>";
+  }
+});
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Naagendra's Pokémon Quiz</title>
