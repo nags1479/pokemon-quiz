@@ -55,6 +55,7 @@ router.post("/register", registerLimiter, async (req, res) => {
         const securityQuestion = String(req.body.securityQuestion || "").trim();
         const securityAnswer = String(req.body.securityAnswer || "").trim();
         const altchaPayload = req.body.altcha;
+        if (req.body.acceptedTerms !== true) return res.status(400).json({ success: false, message: "Please read and accept the Terms & Chat Safety Rules first." });
 
         if (!altchaPayload) return res.status(400).json({ success: false, message: "Please complete the robot check." });
         const decodedAltcha = JSON.parse(Buffer.from(altchaPayload, "base64").toString("utf8"));
@@ -80,7 +81,7 @@ router.post("/register", registerLimiter, async (req, res) => {
             username, password_hash: passwordHash, age, age_group: ageGroup,
             role: isOwnerName ? "Owner" : "Player", status: "Online", is_protected: isOwnerName,
             score: 0, xp: 0, level: 1, coins: 0, daily_streak: 0, collection: [], achievements: [],
-            security_question: securityQuestion, security_answer_hash: securityAnswerHash
+            security_question: securityQuestion, security_answer_hash: securityAnswerHash, accepted_terms: true
         });
 
         if (insertErr) return res.status(500).json({ success: false, message: insertErr.message });
@@ -118,7 +119,7 @@ router.post("/login", loginLimiter, async (req, res) => {
                         score: user.score || 0, xp: user.xp || 0, level: user.level || 1, coins: user.coins || 0,
                         collection: Array.isArray(user.collection) ? user.collection : [],
                         achievements: Array.isArray(user.achievements) ? user.achievements : [],
-                        settings: {}, daily_streak: user.daily_streak || 0
+                        settings: {}, daily_streak: user.daily_streak || 0, accepted_terms: Boolean(user.accepted_terms)
                     }
                 });
             });
@@ -210,7 +211,7 @@ router.get("/me", async (req, res) => {
             score: user.score || 0, xp: user.xp || 0, level: user.level || 1, coins: user.coins || 0,
             collection: Array.isArray(user.collection) ? user.collection : [],
             achievements: Array.isArray(user.achievements) ? user.achievements : [],
-            settings: {}, daily_streak: user.daily_streak || 0
+            settings: {}, daily_streak: user.daily_streak || 0, accepted_terms: Boolean(user.accepted_terms)
         }
     });
 });
@@ -298,6 +299,16 @@ router.get("/visits", async (req, res) => {
         return res.json({ success: true, total_visits: Number(row?.total_visits) || 0 });
     } catch (err) {
         return res.json({ success: true, total_visits: 0 });
+    }
+});
+
+
+router.post("/accept-terms", requireAuth, async (req, res) => {
+    try {
+        await supabaseAdmin.from("profiles").update({ accepted_terms: true }).eq("username", req.session.user.username);
+        return res.json({ success: true, message: "Terms accepted." });
+    } catch (err) {
+        return res.status(500).json({ success: false, message: "Could not save acceptance." });
     }
 });
 
