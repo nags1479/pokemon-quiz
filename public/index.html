@@ -489,5 +489,95 @@ window.addEventListener("error", function(e) {
   } catch (e) {}
 })();
 </script>
+
+<button id="termsBtn" onclick="openTermsModal(false)" style="position:fixed;bottom:12px;left:14px;background:rgba(18,16,38,0.92);border:1px solid rgba(139,92,246,0.45);color:#c4b5fd;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;z-index:999;cursor:pointer;backdrop-filter:blur(6px);">📜 Terms & Chat Safety</button>
+
+<div id="termsModal" style="display:none;position:fixed;inset:0;background:rgba(6,5,15,0.88);z-index:10000;align-items:center;justify-content:center;padding:16px;">
+  <div style="max-width:540px;width:100%;max-height:85vh;overflow-y:auto;background:#16122e;border:1px solid rgba(167,139,250,0.5);border-radius:16px;padding:22px;color:#e9d5ff;font-family:sans-serif;line-height:1.55;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;color:#fff;">📜 Terms, Chat Safety & Privacy</h3>
+      <button id="closeTermsX" onclick="document.getElementById('termsModal').style.display='none'" style="background:rgba(139,92,246,0.25);border:none;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;font-weight:700;">✕</button>
+    </div>
+    <p id="termsMandatoryBanner" style="display:none;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fde68a;padding:8px 12px;border-radius:10px;font-size:12.5px;margin:8px 0;">
+      <b>Action Required:</b> Please read and accept our updated Terms & Chat Safety Rules to continue playing.
+    </p>
+    <p style="font-size:13px;margin:8px 0;"><b>1. Chat Safety Rules (Strictly Enforced):</b> Never share real names, phone numbers, home addresses, school names, social media handles, or passwords in chat. Be respectful?bullying, harassment, hate speech, and inappropriate language are strictly banned.</p>
+    <p style="font-size:13px;margin:8px 0;"><b>2. Age-Group Protection & Moderation:</b> Child (under 18) and Adult (18+) accounts are separated in friends and chat for safety. Spamming triggers automatic strikes and mutes, and Admins or the Owner may ban accounts that break chat rules.</p>
+    <p style="font-size:13px;margin:8px 0;"><b>3. Accounts & Fair Play:</b> One account per network/IP is allowed to prevent abuse. Do not attempt to bypass filters or exploit game bugs.</p>
+    <p style="font-size:13px;margin:8px 0;"><b>4. Fan Project & Privacy:</b> Naagendra's Pokémon Quiz is a non-commercial fan project. Pokémon names and artwork belong to Nintendo, Creatures Inc., and GAME FREAK inc. We store only your username, encrypted password hash, progress, chat messages, and IP address. Your IP address is stored safely in our protected database strictly for anti-spam protection?it is never sold, shared, or visible to other players, and is deleted if your account is removed.</p>
+    <div id="acceptTermsActionBox" style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(167,139,250,0.25);">
+      <button id="confirmAcceptTermsBtn" onclick="confirmAcceptTerms()" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;font-weight:700;font-size:14px;cursor:pointer;">✅ I Have Read & Accept the Terms & Chat Safety Rules</button>
+      <div style="margin-top:6px;font-size:12px;color:#fcd34d;text-align:center;font-weight:600;">⚠️ Please read carefully before accepting ? these rules keep chat safe for everyone.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  let isMandatoryMode = false;
+
+  window.openTermsModal = function(mandatory) {
+    isMandatoryMode = Boolean(mandatory);
+    const modal = document.getElementById("termsModal");
+    const closeBtn = document.getElementById("closeTermsX");
+    const banner = document.getElementById("termsMandatoryBanner");
+    const actionBox = document.getElementById("acceptTermsActionBox");
+    if (!modal) return;
+    closeBtn.style.display = isMandatoryMode ? "none" : "inline-block";
+    banner.style.display = isMandatoryMode ? "block" : "none";
+    actionBox.style.display = isMandatoryMode ? "block" : "none";
+    modal.style.display = "flex";
+  };
+
+  window.confirmAcceptTerms = async function() {
+    try {
+      const r = await fetch("/api/auth/accept-terms", { method: "POST" });
+      const d = await r.json();
+      if (d.success) {
+        document.getElementById("termsModal").style.display = "none";
+      }
+    } catch (e) {}
+  };
+
+  // Inject checkbox + "Read carefully" note into signup form automatically
+  function attachSignupTermsCheckbox() {
+    const btn = Array.from(document.querySelectorAll("button")).find(b => /create account|register/i.test(b.textContent || "") && !b.dataset.termsWired);
+    if (!btn) return;
+    btn.dataset.termsWired = "1";
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "margin:10px 0 12px;padding:10px;border-radius:10px;background:rgba(139,92,246,0.12);border:1px solid rgba(167,139,250,0.35);text-align:left;";
+    wrap.innerHTML = '<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;color:#e9d5ff;cursor:pointer;"><input type="checkbox" id="acceptTermsCheckbox" style="margin-top:3px;accent-color:#7c3aed;width:16px;height:16px;"><span>I accept the <a href="#" onclick="event.preventDefault();openTermsModal(false);" style="color:#a78bfa;text-decoration:underline;font-weight:700;">Terms & Chat Safety Rules</a></span></label><div style="margin-top:5px;padding-left:24px;font-size:11.5px;color:#fcd34d;font-weight:600;">⚠️ Please read carefully before accepting.</div>';
+    btn.parentNode.insertBefore(wrap, btn);
+  }
+  setInterval(attachSignupTermsCheckbox, 800);
+
+  // Intercept fetch to enforce signup checkbox & check existing accounts
+  const origFetch = window.fetch;
+  window.fetch = async function(resource, config) {
+    const url = typeof resource === "string" ? resource : (resource && resource.url) || "";
+    if (url.includes("/api/auth/register") && config && config.method === "POST") {
+      const cb = document.getElementById("acceptTermsCheckbox");
+      if (cb && !cb.checked) {
+        alert("Please read and accept the Terms & Chat Safety Rules before creating an account.");
+        return new Response(JSON.stringify({ success: false, message: "Please read and accept the Terms & Chat Safety Rules first." }), { status: 400, headers: { "Content-Type": "application/json" } });
+      }
+      try {
+        const parsed = JSON.parse(config.body || "{}");
+        parsed.acceptedTerms = true;
+        config.body = JSON.stringify(parsed);
+      } catch (e) {}
+    }
+    const res = await origFetch.apply(this, arguments);
+    if ((url.includes("/api/auth/me") || url.includes("/api/auth/login")) && res.ok) {
+      res.clone().json().then(data => {
+        if (data && data.user && data.user.accepted_terms === false) {
+          openTermsModal(true);
+        }
+      }).catch(() => {});
+    }
+    return res;
+  };
+})();
+</script>
 </body>
 </html>
